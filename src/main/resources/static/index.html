@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payment Gateway · Live Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%82%AC%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f4f6fb; --panel:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e6eaf2;
+    --accent:#4f46e5; --accent-ink:#ffffff; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.45}
+  .wrap{max-width:1040px;margin:0 auto;padding:20px 16px 64px}
+  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#4f46e5,#7c83ff);
+    display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;flex:none}
+  h1{font-size:1.15rem;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:.82rem}
+  .live{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.78rem}
+  .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);
+    animation:pulse 1.8s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;
+    box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .panel h2{margin:0 0 12px;font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  form.create{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+  .fld{display:flex;flex-direction:column;gap:4px;flex:1 1 130px;min-width:120px}
+  .fld label{font-size:.72rem;color:var(--muted)}
+  .fld input,.fld select{padding:9px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff;color:var(--ink)}
+  .fld input:focus,.fld select:focus{outline:2px solid #c7d2fe;border-color:var(--accent)}
+  button{font:inherit;cursor:pointer;border:0;border-radius:9px;padding:9px 14px;font-weight:600}
+  .btn-primary{background:var(--accent);color:var(--accent-ink);flex:0 0 auto}
+  .btn-primary:hover{filter:brightness(1.07)}
+  .act{padding:6px 11px;font-size:.8rem;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .act:hover{background:#f8fafc}
+  .act.pay{border-color:#bbf7d0;color:#15803d;background:#f0fdf4}
+  .act.decline,.act.refund{border-color:#fecaca;color:#b91c1c;background:#fef2f2}
+  .act.cap{border-color:#bfdbfe;color:#1d4ed8;background:#eff6ff}
+  #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:92vw;
+    background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:.85rem;
+    opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+  #toast.show{opacity:1}
+  #toast.err{background:#b91c1c}
+  .list{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .pay{border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:#fff;transition:box-shadow .2s,border-color .2s}
+  .pay.flash{border-color:#86efac;box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+  .row1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .amt{font-weight:700;font-size:1.05rem}
+  .badge{font-size:.68rem;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:999px;text-transform:uppercase}
+  .b-PENDING{background:#fef3c7;color:#b45309}
+  .b-AUTHORIZED{background:#dbeafe;color:#1d4ed8}
+  .b-CAPTURED{background:#dcfce7;color:#15803d}
+  .b-PARTIALLY_REFUNDED{background:#ccfbf1;color:#0f766e}
+  .b-REFUNDED{background:#e2e8f0;color:#475569}
+  .b-FAILED{background:#fee2e2;color:#b91c1c}
+  .b-CANCELLED{background:#e2e8f0;color:#475569}
+  .pid{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+  .meta{color:var(--muted);font-size:.78rem;margin-top:5px;display:flex;gap:8px 14px;flex-wrap:wrap}
+  .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
+  .spacer{flex:1 1 auto}
+  .ev{margin-top:11px;border-top:1px dashed var(--line);padding-top:10px;display:none}
+  .pay.open .ev{display:block}
+  .ev ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .ev li{display:flex;gap:9px;align-items:baseline;font-size:.79rem}
+  .ev .src{font-family:var(--mono);font-size:.68rem;padding:1px 6px;border-radius:6px;background:#eef2ff;color:#4338ca;flex:none}
+  .ev .src.WEBHOOK{background:#dcfce7;color:#15803d}
+  .ev .src.RECONCILIATION{background:#fef3c7;color:#b45309}
+  .ev time{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+  .empty{color:var(--muted);font-size:.85rem;padding:18px 2px}
+  .hint{color:var(--muted);font-size:.72rem;margin-top:8px}
+  a.lnk{color:var(--accent);text-decoration:none;font-weight:600;font-size:.8rem}
+  @media (max-width:560px){
+    .amt{font-size:1rem}
+    .fld{flex:1 1 100%}
+    .btn-primary{width:100%}
+    .ev time{margin-left:0;width:100%}
+    .ev li{flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">€</div>
+    <div>
+      <h1>Payment Gateway</h1>
+      <div class="sub">Live console — create a payment and watch it move through the state machine</div>
+    </div>
+    <div class="live"><span class="dot"></span><span id="clock">live</span></div>
+  </header>
+
+  <section class="panel">
+    <h2>Create a payment</h2>
+    <form class="create" id="createForm" autocomplete="off">
+      <div class="fld"><label for="amount">Amount (minor units)</label><input id="amount" type="number" min="1" value="4990"></div>
+      <div class="fld"><label for="currency">Currency</label>
+        <select id="currency"><option>EUR</option><option>USD</option><option>GBP</option></select></div>
+      <div class="fld"><label for="flow">Flow</label>
+        <select id="flow"><option value="HOSTED">HOSTED (hosted page + webhook)</option>
+          <option value="TOKEN">TOKEN (charge a token)</option>
+          <option value="CARD">CARD (raw test card)</option></select></div>
+      <div class="fld"><label for="capture">Capture</label>
+        <select id="capture"><option value="AUTOMATIC">AUTOMATIC</option><option value="MANUAL">MANUAL (authorize only)</option></select></div>
+      <button class="btn-primary" type="submit">Create payment</button>
+    </form>
+    <div class="hint">Runs on the built-in <b>mock-legacy</b> gateway — no keys needed. HOSTED payments stay <b>PENDING</b> until you click <b>Pay</b> (which delivers a signed webhook, exactly like a real gateway).</div>
+  </section>
+
+  <section class="list" id="list"><div class="empty">No payments yet — create one above.</div></section>
+</div>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const prev={};            // id -> last status, to flash on change
+const open=new Set();     // expanded payment ids
+let toastT;
+
+function toast(msg,err){const t=$('#toast');t.textContent=msg;t.className='show'+(err?' err':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',2600);}
+function money(minor,ccy){const sym={EUR:'€',USD:'$',GBP:'£'}[ccy]||'';const v=(minor/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});return sym?sym+v:v+' '+ccy;}
+function hhmmss(iso){try{return new Date(iso).toLocaleTimeString();}catch(e){return '';}}
+
+async function api(path,opts){
+  const r=await fetch(path,Object.assign({headers:{'Content-Type':'application/json'}},opts));
+  const txt=await r.text();
+  let data=null; try{data=txt?JSON.parse(txt):null;}catch(e){data=txt;}
+  if(!r.ok){const msg=(data&&(data.detail||data.title))||('HTTP '+r.status);throw new Error(msg);}
+  return data;
+}
+
+$('#createForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const flow=$('#flow').value;
+  const body={amount:+$('#amount').value,currency:$('#currency').value,flow,captureMethod:$('#capture').value};
+  if(flow==='TOKEN')body.paymentMethodToken='pm_card_visa';
+  if(flow==='CARD')body.card={number:'4242424242424242',expiryMonth:'12',expiryYear:'2030',cvc:'123'};
+  try{const p=await api('/api/v1/payments',{method:'POST',body:JSON.stringify(body)});
+    toast('Created '+p.status+' payment '+money(p.amount,p.currency));await refresh();}
+  catch(err){toast(err.message,true);}
+});
+
+async function act(fn){try{await fn();await refresh();}catch(err){toast(err.message,true);}}
+const pay     =(ref)=>act(async()=>{await fetch('/mock-checkout/'+encodeURIComponent(ref)+'/complete?outcome=pay',{method:'POST'});toast('Customer paid on the hosted page → signed webhook sent');});
+const decline =(ref)=>act(async()=>{await fetch('/mock-checkout/'+encodeURIComponent(ref)+'/complete?outcome=decline',{method:'POST'});toast('Customer declined on the hosted page');});
+const capture =(id) =>act(async()=>{await api('/api/v1/payments/'+id+'/capture',{method:'POST'});toast('Captured');});
+const refund  =(id,amt)=>act(async()=>{await api('/api/v1/payments/'+id+'/refund',{method:'POST',body:amt?JSON.stringify({amount:amt}):'{}'});toast(amt?'Refunded '+money(amt,'EUR'):'Refunded in full');});
+
+async function toggleEvents(id){ if(open.has(id))open.delete(id); else open.add(id); await refresh(); }
+
+function actionsFor(p){
+  const a=[];
+  if(p.status==='PENDING'&&p.redirectUrl){
+    a.push(`<button class="act pay" onclick="event.stopPropagation();pay('${p.gatewayReference}')">Pay</button>`);
+    a.push(`<button class="act decline" onclick="event.stopPropagation();decline('${p.gatewayReference}')">Decline</button>`);
+    a.push(`<a class="lnk" href="${p.redirectUrl}" target="_blank" onclick="event.stopPropagation()">checkout page ↗</a>`);
+  }
+  if(p.status==='AUTHORIZED')a.push(`<button class="act cap" onclick="event.stopPropagation();capture('${p.id}')">Capture</button>`);
+  if(p.status==='CAPTURED'||p.status==='PARTIALLY_REFUNDED'){
+    a.push(`<button class="act refund" onclick="event.stopPropagation();refund('${p.id}',500)">Refund €5</button>`);
+    a.push(`<button class="act refund" onclick="event.stopPropagation();refund('${p.id}',null)">Refund all</button>`);
+  }
+  return a.join('');
+}
+
+async function eventsHtml(id){
+  let evs=[]; try{evs=await api('/api/v1/payments/'+id+'/events');}catch(e){}
+  if(!evs.length)return '<div class="empty" style="padding:6px 0">No events yet.</div>';
+  return '<ol>'+evs.map(e=>`<li><span class="src ${e.source}">${e.source}</span>
+    <span>${e.fromStatus?e.fromStatus+' → ':''}<b>${e.toStatus}</b>${e.detail?' · '+e.detail:''}</span>
+    <time>${hhmmss(e.createdAt)}</time></li>`).join('')+'</ol>';
+}
+
+async function refresh(){
+  let page; try{page=await api('/api/v1/payments?page=0&size=25');}catch(e){return;}
+  const items=page.content||[];
+  $('#clock').textContent=new Date().toLocaleTimeString();
+  if(!items.length){$('#list').innerHTML='<div class="empty">No payments yet — create one above.</div>';return;}
+  const evCache={};
+  await Promise.all([...open].map(async id=>{evCache[id]=await eventsHtml(id);}));
+  $('#list').innerHTML=items.map(p=>{
+    const flash=prev[p.id]&&prev[p.id]!==p.status?' flash':'';
+    const isOpen=open.has(p.id)?' open':'';
+    const refunded=p.refundedAmount>0?`refunded ${money(p.refundedAmount,p.currency)}`:'';
+    return `<div class="pay${flash}${isOpen}" onclick="toggleEvents('${p.id}')">
+      <div class="row1">
+        <span class="amt">${money(p.amount,p.currency)}</span>
+        <span class="badge b-${p.status}">${p.status.replace('_',' ')}</span>
+        <span class="spacer"></span>
+        <span class="pid">${p.id.slice(0,8)}</span>
+      </div>
+      <div class="meta"><span>via <b>${p.gateway}</b></span>${refunded?`<span>${refunded}</span>`:''}
+        ${p.failureReason?`<span style="color:#b91c1c">${p.failureReason}</span>`:''}
+        <span>created ${hhmmss(p.createdAt)}</span><span>· tap for events</span></div>
+      <div class="actions" onclick="event.stopPropagation()">${actionsFor(p)}</div>
+      <div class="ev">${isOpen?(evCache[p.id]||''):''}</div>
+    </div>`;}).join('');
+  items.forEach(p=>prev[p.id]=p.status);
+}
+
+refresh();
+setInterval(refresh,1500);
+</script>
+</body>
+</html>

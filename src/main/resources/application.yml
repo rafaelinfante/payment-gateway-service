@@ -1,0 +1,106 @@
+spring:
+  application:
+    name: payment-gateway-service
+
+  threads:
+    virtual:
+      enabled: true
+
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/payments}
+    username: ${DB_USERNAME:payments}
+    password: ${DB_PASSWORD:payments}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+payments:
+  default-gateway: ${PAYMENTS_DEFAULT_GATEWAY:mock-legacy}
+  # Public base URL of this service; used to build the mock gateway's hosted-checkout link
+  # and as the default return URL after payment.
+  base-url: ${APP_BASE_URL:http://localhost:8080}
+  reconciliation:
+    enabled: ${PAYMENTS_RECONCILIATION_ENABLED:true}
+    fixed-delay: 15m
+    batch-size: 100
+  stripe:
+    api-key: ${STRIPE_API_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  adyen:
+    api-key: ${ADYEN_API_KEY:}
+    merchant-account: ${ADYEN_MERCHANT_ACCOUNT:}
+    hmac-key: ${ADYEN_HMAC_KEY:}
+  paypal:
+    client-id: ${PAYPAL_CLIENT_ID:}
+    client-secret: ${PAYPAL_CLIENT_SECRET:}
+    webhook-id: ${PAYPAL_WEBHOOK_ID:}
+  mock-legacy:
+    webhook-secret: ${MOCK_WEBHOOK_SECRET:whsec_local_dev_secret}
+
+resilience4j:
+  retry:
+    configs:
+      gateway:
+        max-attempts: 3
+        wait-duration: 200ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - net.rafaelinfante.payments.gateway.TransientGatewayException
+  circuitbreaker:
+    configs:
+      gateway:
+        sliding-window-size: 20
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 4
+        register-health-indicator: true
+        record-exceptions:
+          - net.rafaelinfante.payments.gateway.GatewayException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics, prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+  info:
+    git:
+      mode: full
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+
+logging:
+  level:
+    net.rafaelinfante.payments: INFO
+  # Each log line carries the request id set by RequestCorrelationFilter.
+  pattern:
+    correlation: "[%X{requestId:-}] "
+  # Leave empty for human-readable logs; set LOG_FORMAT=ecs (or gelf, logstash) for
+  # structured JSON, which is what you would ship to a log pipeline in production.
+  structured:
+    format:
+      console: ${LOG_FORMAT:}

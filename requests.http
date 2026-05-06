@@ -1,0 +1,55 @@
+# Sample requests for the IntelliJ / VS Code HTTP client. Run them top to bottom:
+# the manual-capture call stashes the payment id for the capture/refund/get calls below.
+# Assumes the service is on http://localhost:8080 (docker compose up).
+
+### Create and auto-capture a payment on the default gateway
+POST http://localhost:8080/api/v1/payments
+Content-Type: application/json
+Idempotency-Key: demo-001
+
+{ "amount": 4990, "currency": "EUR", "description": "Annual plan" }
+
+### Replay the same request (same Idempotency-Key) -> same payment, no second charge
+POST http://localhost:8080/api/v1/payments
+Content-Type: application/json
+Idempotency-Key: demo-001
+
+{ "amount": 4990, "currency": "EUR", "description": "Annual plan" }
+
+### Authorize only (manual capture) and remember the id
+POST http://localhost:8080/api/v1/payments
+Content-Type: application/json
+
+{ "amount": 2000, "currency": "EUR", "captureMethod": "MANUAL" }
+
+> {% client.global.set("paymentId", response.body.id); %}
+
+### Capture the authorized payment in full
+POST http://localhost:8080/api/v1/payments/{{paymentId}}/capture
+
+### Partially refund 5.00
+POST http://localhost:8080/api/v1/payments/{{paymentId}}/refund
+Content-Type: application/json
+
+{ "amount": 500 }
+
+### Fetch the payment
+GET http://localhost:8080/api/v1/payments/{{paymentId}}
+
+### Its audit trail
+GET http://localhost:8080/api/v1/payments/{{paymentId}}/events
+
+### List payments
+GET http://localhost:8080/api/v1/payments?page=0&size=20
+
+### Decline path (token containing "decline")
+POST http://localhost:8080/api/v1/payments
+Content-Type: application/json
+
+{ "amount": 1000, "currency": "EUR", "paymentMethodToken": "tok_decline" }
+
+### Observability
+GET http://localhost:8080/actuator/health
+
+###
+GET http://localhost:8080/actuator/prometheus
