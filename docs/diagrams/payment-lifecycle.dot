@@ -1,0 +1,35 @@
+digraph lifecycle {
+  rankdir=TB;
+  bgcolor="white";
+  splines=polyline;
+  nodesep=0.5;
+  ranksep=0.55;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontcolor="#0f172a",
+        fontsize=12, penwidth=1.5, margin="0.20,0.11", height=0.5];
+  edge [color="#64748b", penwidth=1.2, fontname="Helvetica", fontsize=10, arrowsize=0.8];
+
+  start [shape=circle, label="", width=0.24, style=filled, fillcolor="#0f172a", color="#0f172a"];
+
+  PENDING            [fillcolor="#eff6ff", color="#3b82f6"];
+  AUTHORIZED         [fillcolor="#eff6ff", color="#3b82f6"];
+  CAPTURED           [fillcolor="#eff6ff", color="#3b82f6"];
+  PARTIALLY_REFUNDED [fillcolor="#eff6ff", color="#3b82f6"];
+  REFUNDED           [fillcolor="#dcfce7", color="#16a34a"];
+  CANCELLED          [fillcolor="#f1f5f9", color="#64748b"];
+  FAILED             [fillcolor="#fee2e2", color="#dc2626"];
+
+  start      -> PENDING            [label="create"];
+  PENDING    -> CAPTURED           [label="authorize (auto-capture)"];
+  PENDING    -> AUTHORIZED         [label="authorize (manual)"];
+  PENDING    -> FAILED             [label="declined"];
+  PENDING    -> CANCELLED;
+  AUTHORIZED -> CAPTURED           [label="capture"];
+  AUTHORIZED -> CANCELLED          [label="void"];
+  AUTHORIZED -> FAILED;
+  CAPTURED   -> PARTIALLY_REFUNDED [label="partial refund"];
+  CAPTURED   -> REFUNDED           [label="full refund"];
+  PARTIALLY_REFUNDED -> REFUNDED   [label="remaining refund"];
+
+  { rank=same; CAPTURED; AUTHORIZED; }
+  { rank=same; REFUNDED; CANCELLED; FAILED; }
+}

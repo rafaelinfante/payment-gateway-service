@@ -1,0 +1,27 @@
+sequenceDiagram
+    autonumber
+    actor Client
+    participant API as PaymentController
+    participant Svc as PaymentService
+    participant Store as PaymentStore (tx)
+    participant CB as GatewayCallExecutor
+    participant GW as Gateway
+    participant WH as WebhookController
+    participant DB as MySQL
+
+    Client->>API: POST /api/v1/payments + Idempotency-Key
+    API->>Svc: createPayment(spec, key)
+    Svc->>Store: openPending(spec, key, fingerprint)
+    Store->>DB: INSERT payment (PENDING, unique key)
+    Svc->>CB: execute(startCheckout)
+    Note over CB,GW: retry + per-gateway circuit breaker,<br/>no DB transaction held
+    CB->>GW: startCheckout(command)
+    GW-->>Svc: hosted checkout URL + reference
+    Svc->>Store: attachCheckout(reference, url)
+    API-->>Client: 201 PENDING + redirectUrl
+
+    Note over Client,GW: customer enters card on the gateway's hosted page (no card data reaches us)
+
+    GW->>WH: signed webhook (payment authorized/captured)
+    WH->>Store: verify signature, dedup, applyExternalOutcome
+    Store->>DB: UPDATE status + INSERT event

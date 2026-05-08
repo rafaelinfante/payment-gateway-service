@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    participant GW as Gateway
+    participant WH as WebhookController
+    participant V as WebhookVerifier
+    participant WS as WebhookService
+    participant DB as MySQL
+
+    GW->>WH: POST /api/v1/webhooks/{gateway} (raw body + signature)
+    WH->>WS: handle(body, headers)
+    WS->>V: verify (constant-time HMAC + replay window)
+    alt invalid signature
+        V-->>WS: reject
+        WH-->>GW: 400 application/problem+json
+    else verified
+        V-->>WS: notification
+        WS->>DB: dedup on (gateway, event id)
+        WS->>DB: applyExternalOutcome (state-machine guarded)
+        WH-->>GW: 200 processed or duplicate
+    end

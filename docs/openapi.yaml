@@ -1,0 +1,457 @@
+openapi: 3.1.0
+info:
+  title: Payment Gateway Service API
+  description: |-
+    A single REST API to create, capture, refund and query payments,
+    routed to Stripe, Adyen, PayPal or a built-in mock gateway through
+    a common adapter layer.
+  contact:
+    name: Rafael Infante
+    email: matos.rafael@gmail.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  version: 1.0.0
+servers:
+- url: http://localhost:18098
+  description: Generated server url
+tags:
+- name: Webhooks
+  description: Signed asynchronous callbacks from gateways
+- name: Payments
+  description: "Create, capture, refund and query payments"
+paths:
+  /mock-checkout/{reference}/complete:
+    post:
+      tags:
+      - mock-checkout-controller
+      operationId: complete
+      parameters:
+      - name: reference
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: outcome
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            text/html:
+              schema:
+                type: string
+  /api/v1/webhooks/{gateway}:
+    post:
+      tags:
+      - Webhooks
+      summary: Receive a gateway webhook
+      description: "Verifies the signature, deduplicates the event and applies it\
+        \ to the payment. The raw request body is read verbatim because signatures\
+        \ are computed over the exact bytes."
+      operationId: receive
+      parameters:
+      - name: gateway
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: string
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+  /api/v1/payments:
+    get:
+      tags:
+      - Payments
+      summary: List payments
+      operationId: list
+      parameters:
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponsePaymentResponse"
+    post:
+      tags:
+      - Payments
+      summary: Create a payment
+      description: Authorizes (and optionally captures) a payment through the selected
+        gateway. Pass an Idempotency-Key header to make retries safe.
+      operationId: create
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+  /api/v1/payments/{id}/refund:
+    post:
+      tags:
+      - Payments
+      summary: "Refund a captured payment, fully or partially"
+      operationId: refund
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AmountRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+  /api/v1/payments/{id}/capture:
+    post:
+      tags:
+      - Payments
+      summary: Capture an authorized payment
+      operationId: capture
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AmountRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+  /mock-checkout/{reference}:
+    get:
+      tags:
+      - mock-checkout-controller
+      operationId: page
+      parameters:
+      - name: reference
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            text/html:
+              schema:
+                type: string
+  /api/v1/payments/{id}:
+    get:
+      tags:
+      - Payments
+      summary: Fetch a payment by id
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+  /api/v1/payments/{id}/events:
+    get:
+      tags:
+      - Payments
+      summary: Return the audit trail of a payment
+      operationId: events
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PaymentEventResponse"
+components:
+  schemas:
+    CardRequest:
+      type: object
+      properties:
+        number:
+          type: string
+          example: "4242424242424242"
+          minLength: 1
+        expiryMonth:
+          type: string
+          example: "12"
+          minLength: 1
+        expiryYear:
+          type: string
+          example: "2030"
+          minLength: 1
+        cvc:
+          type: string
+          example: "123"
+          minLength: 1
+        holderName:
+          type: string
+          example: Jane Doe
+      required:
+      - cvc
+      - expiryMonth
+      - expiryYear
+      - number
+    CreatePaymentRequest:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int64
+          description: Amount in the currency's smallest unit (e.g. cents)
+          example: 4990
+        currency:
+          type: string
+          description: ISO 4217 currency code
+          example: EUR
+          maxLength: 3
+          minLength: 3
+        gateway:
+          type: string
+          description: Gateway id; defaults to the configured gateway when omitted
+          example: stripe
+        captureMethod:
+          type: string
+          description: AUTOMATIC captures immediately; MANUAL authorizes for later
+            capture
+          enum:
+          - AUTOMATIC
+          - MANUAL
+        customerReference:
+          type: string
+          description: Your reference for the customer or order
+          example: order-10472
+          maxLength: 100
+          minLength: 0
+        description:
+          type: string
+          maxLength: 255
+          minLength: 0
+        returnUrl:
+          type: string
+          description: Where the gateway returns the customer's browser after the
+            hosted checkout; defaults to this service if omitted
+          example: https://shop.example.com/return
+          maxLength: 512
+          minLength: 0
+        flow:
+          type: string
+          description: "Integration flow: HOSTED (redirect, SAQ A), TOKEN (charge\
+            \ a token, SAQ A-EP), or CARD (raw card, SAQ D). Defaults to HOSTED."
+          enum:
+          - HOSTED
+          - TOKEN
+          - CARD
+        paymentMethodToken:
+          type: string
+          description: Payment-method token for the TOKEN flow
+          example: pm_card_visa
+        card:
+          $ref: "#/components/schemas/CardRequest"
+          description: Raw card for the CARD flow (test cards only)
+      required:
+      - currency
+    PaymentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        gateway:
+          type: string
+        gatewayReference:
+          type: string
+        amount:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        capturedAmount:
+          type: integer
+          format: int64
+        refundedAmount:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PENDING
+          - AUTHORIZED
+          - CAPTURED
+          - PARTIALLY_REFUNDED
+          - REFUNDED
+          - FAILED
+          - CANCELLED
+        captureMethod:
+          type: string
+          enum:
+          - AUTOMATIC
+          - MANUAL
+        customerReference:
+          type: string
+        description:
+          type: string
+        failureReason:
+          type: string
+        redirectUrl:
+          type: string
+          description: Hosted-checkout URL to redirect the customer to (present while
+            PENDING)
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AmountRequest:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int64
+          description: Amount in minor units; omit for the full remaining amount
+          example: 2000
+    Pageable:
+      type: object
+      properties:
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+        sort:
+          type: array
+          items:
+            type: string
+    PageResponsePaymentResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PaymentEventResponse:
+      type: object
+      properties:
+        fromStatus:
+          type: string
+          enum:
+          - PENDING
+          - AUTHORIZED
+          - CAPTURED
+          - PARTIALLY_REFUNDED
+          - REFUNDED
+          - FAILED
+          - CANCELLED
+        toStatus:
+          type: string
+          enum:
+          - PENDING
+          - AUTHORIZED
+          - CAPTURED
+          - PARTIALLY_REFUNDED
+          - REFUNDED
+          - FAILED
+          - CANCELLED
+        source:
+          type: string
+          enum:
+          - API
+          - WEBHOOK
+          - RECONCILIATION
+        detail:
+          type: string
+        createdAt:
+          type: string
+          format: date-time

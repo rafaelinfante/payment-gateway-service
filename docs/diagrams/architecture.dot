@@ -1,0 +1,54 @@
+digraph architecture {
+  rankdir=TB;
+  bgcolor="white";
+  nodesep=0.45;
+  ranksep=0.6;
+  fontname="Helvetica";
+  node [shape=box, style="rounded,filled", fillcolor="#eff6ff", color="#3b82f6",
+        penwidth=1.4, fontname="Helvetica", fontcolor="#0f172a", fontsize=12, height=0.5];
+  edge [color="#64748b", penwidth=1.2, fontname="Helvetica", fontsize=10, arrowsize=0.8];
+
+  client   [label="Client", shape=ellipse, fillcolor="#f1f5f9", color="#64748b"];
+  gateways [label="Gateways\n(Stripe · Adyen · PayPal)", shape=ellipse, fillcolor="#f1f5f9", color="#64748b"];
+  db       [label="MySQL + Flyway", shape=cylinder, fillcolor="#dcfce7", color="#16a34a"];
+
+  subgraph cluster_app {
+    label="Payment Gateway Service";
+    labeljust="l";
+    fontname="Helvetica-Bold";
+    fontsize=13;
+    fontcolor="#334155";
+    color="#cbd5e1";
+    style="rounded,filled";
+    fillcolor="#f8fafc";
+
+    api   [label="PaymentController"];
+    wh    [label="WebhookController"];
+    svc   [label="PaymentService"];
+    whsvc [label="WebhookService"];
+    recon [label="ReconciliationJob\n(virtual threads)"];
+    exec  [label="GatewayCallExecutor\nretry + circuit breaker", fillcolor="#fef9c3", color="#d97706"];
+    reg   [label="PaymentGateway registry"];
+    store [label="PaymentStore\nshort transactions", shape=cylinder, fillcolor="#ecfeff", color="#0891b2"];
+    stripe [label="StripeGateway"];
+    adyen  [label="AdyenGateway"];
+    paypal [label="PayPalGateway"];
+    mock   [label="MockLegacyGateway"];
+  }
+
+  client   -> api  [label="REST"];
+  gateways -> wh   [label="signed webhook", style=dashed];
+  api   -> svc;
+  wh    -> whsvc;
+  svc   -> exec;
+  recon -> exec;
+  exec  -> reg;
+  reg   -> stripe;
+  reg   -> adyen;
+  reg   -> paypal;
+  reg   -> mock;
+  svc   -> store;
+  whsvc -> store;
+  recon -> store;
+  store -> db;
+}
