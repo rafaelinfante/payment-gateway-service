@@ -1,0 +1,41 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: payments
+      MYSQL_USER: payments
+      MYSQL_PASSWORD: payments
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # Host 3307 -> container 3306, so this does not clash with a MySQL already
+    # running on the host's 3306. Point a SQL client at 127.0.0.1:3307 (db/user/pass = payments).
+    ports:
+      - "3307:3306"
+
+  app:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/payments
+      DB_USERNAME: payments
+      DB_PASSWORD: payments
+      # Leave gateway keys unset to run on the built-in mock-legacy gateway.
+      # STRIPE_API_KEY: ${STRIPE_API_KEY:-}
+      # STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # ADYEN_API_KEY: ${ADYEN_API_KEY:-}
+      # ADYEN_MERCHANT_ACCOUNT: ${ADYEN_MERCHANT_ACCOUNT:-}
+      # PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      # PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
+    ports:
+      - "8080:8080"
+
+volumes:
+  mysql-data:
