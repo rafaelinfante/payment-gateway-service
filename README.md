@@ -205,13 +205,21 @@ docker compose up --build
 
 That starts MySQL and the service on `http://localhost:8080`.
 
-**Open [`http://localhost:8080`](http://localhost:8080) for the built-in live console** — create a
-payment and watch it move through the state machine in real time: *Pay* on the mock hosted page (a
-signed webhook flips it to `CAPTURED`), capture an authorized payment, refund it, and tap any payment
-to see its event timeline. It's a single dependency-free page (no build step) that works on desktop and
-mobile.
+**Open [`http://localhost:8080`](http://localhost:8080) for the built-in live console.** It drives the
+same REST API as `curl`/Swagger, so you can follow a payment through its whole lifecycle in the browser:
 
-![Live console: create a payment and watch it move through PENDING, CAPTURED and PARTIALLY_REFUNDED, with a per-payment event timeline showing the API and signed-webhook transitions](docs/diagrams/console.png)
+1. **Create** a payment (defaults to the `HOSTED` flow on the mock gateway — no keys).
+2. Click **Complete checkout**. A short notice explains that the card is entered on the gateway's own
+   **hosted page** (PCI SAQ A) — in production a full-page **redirect** to Stripe / Adyen / PayPal, never
+   an iframe — then opens that page in a **new tab**. (You can also *simulate* Pay / Decline in place.)
+3. A **signed webhook** confirms the payment and it flips to `CAPTURED`; then **capture** an authorized
+   payment or **refund** it (partially or in full). Tap any payment to expand its **event timeline**,
+   which distinguishes `API` from `WEBHOOK` transitions.
+
+The list and event logs refresh live. It's a single dependency-free page (no build step, no framework)
+and works on desktop and mobile.
+
+![Live console: create a payment and watch it move through PENDING, CAPTURED and PARTIALLY_REFUNDED, with a per-payment event timeline showing the API and signed-webhook transitions](docs/diagrams/console.gif)
 
 Prefer the API? Create a payment — you get back a PENDING payment and a hosted-checkout URL (no card
 data is taken by this service):
